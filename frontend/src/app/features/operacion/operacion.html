@@ -1,0 +1,165 @@
+<div class="container no-print">
+  <header class="header">
+    <h1>Estación de Portería</h1>
+    <div class="print-controls">
+      <label class="toggle-print">
+        <input type="checkbox" [checked]="autoPrint()" (change)="toggleAutoPrint()" />
+        Auto-imprimir tirilla POS
+      </label>
+      <button type="button" class="btn-reimprimir" (click)="reimprimirUltimoTicket()">
+        Reimprimir último ticket
+      </button>
+    </div>
+  </header>
+
+  <!-- Tarjetas de Disponibilidad y Recaudo -->
+  <section class="cards">
+    <div class="card" *ngIf="dispCarros() as carros">
+      <h3>Carros</h3>
+      <p class="numero">{{ carros.cuposDisponibles }} <span>/ {{ carros.cuposTotales }} libres</span></p>
+      <small>Adentro: {{ carros.cuposOcupados }} | Reservados IA: {{ carros.cuposReservados }}</small>
+    </div>
+
+    <div class="card" *ngIf="dispMotos() as motos">
+      <h3>Motos</h3>
+      <p class="numero">{{ motos.cuposDisponibles }} <span>/ {{ motos.cuposTotales }} libres</span></p>
+      <small>Adentro: {{ motos.cuposOcupados }} | Reservados IA: {{ motos.cuposReservados }}</small>
+    </div>
+
+    <div class="card card-caja">
+      <h3>Recaudo del Día</h3>
+      <p class="numero">${{ totalCaja() | number:'1.0-0' }}</p>
+      <small>{{ historialSalidas().length }} salidas liquidadas</small>
+    </div>
+  </section>
+
+  <div class="main-grid">
+    <!-- Columna Izquierda: Ingreso + Salida Rápida HID -->
+    <section class="panel">
+      <h2>1. Registrar Entrada</h2>
+      <form (ngSubmit)="ingresarVehiculo()" class="form-ingreso">
+        <div class="input-placa-wrapper">
+          <input
+            #entradaInput
+            type="text"
+            [ngModel]="nuevaPlaca()"
+            (ngModelChange)="nuevaPlaca.set($event)"
+            name="placa"
+            placeholder="Placa ingreso (ej. ABC123)"
+            maxlength="8"
+            required
+          />
+          <span class="tag-tipo" *ngIf="tipoDetectado() as tipo">{{ tipo }}</span>
+        </div>
+        <button type="submit" [disabled]="registrandoEntrada()">
+          {{ registrandoEntrada() ? 'Registrando...' : 'Dar Entrada' }}
+        </button>
+      </form>
+
+      <h2>2. Salida y Cobro Rápido (Lector USB / Placa)</h2>
+      <div class="form-ingreso">
+        <div class="input-placa-wrapper">
+          <input
+            #salidaInput
+            type="text"
+            [ngModel]="busquedaSalida()"
+            (ngModelChange)="busquedaSalida.set($event)"
+            (keyup.enter)="onSalidaEnter()"
+            name="salidaHid"
+            placeholder="Escanee código PF-000001 o escriba placa + Enter"
+            autofocus
+          />
+        </div>
+        <button type="button" class="btn-salida" [disabled]="procesandoSalida()" (click)="onSalidaEnter()">
+          {{ procesandoSalida() ? 'Cobrando...' : 'Liquidar y Cobrar' }}
+        </button>
+        <button type="button" class="btn-limpiar" (click)="limpiarSalida()">Limpiar</button>
+      </div>
+
+      <p class="msg-ok" *ngIf="alertaOperacion()">{{ alertaOperacion() }}</p>
+      <p class="msg-err" *ngIf="errorOperacion()">{{ errorOperacion() }}</p>
+
+      <h3>Vehículos en Parqueadero ({{ ticketsActivos().length }})</h3>
+      <table class="tabla" *ngIf="ticketsActivos().length > 0; else sinVehiculos">
+        <thead>
+          <tr>
+            <th>Ticket</th>
+            <th>Placa</th>
+            <th>Tipo</th>
+            <th>Entrada</th>
+            <th>Acción</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let t of ticketsActivos()">
+            <td><code>{{ t.codigoTicket || ('PF-' + t.id) }}</code></td>
+            <td><strong>{{ t.placa }}</strong></td>
+            <td>{{ t.tipoVehiculo }}</td>
+            <td>{{ t.horaEntrada | date:'shortTime' }}</td>
+            <td>
+              <button type="button" class="btn-salida" (click)="darSalida(t.placa)">Cobrar</button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+      <ng-template #sinVehiculos>
+        <p class="vacio">No hay vehículos estacionados en este momento.</p>
+      </ng-template>
+
+      <h3 class="subtitulo-historial">Historial de Salidas ({{ historialSalidas().length }})</h3>
+      <table class="tabla" *ngIf="historialSalidas().length > 0; else sinHistorial">
+        <thead>
+          <tr>
+            <th>Placa</th>
+            <th>Tipo</th>
+            <th>Entrada</th>
+            <th>Salida</th>
+            <th>Cobrado</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let h of historialSalidas()">
+            <td><strong>{{ h.placa }}</strong></td>
+            <td>{{ h.tipoVehiculo }}</td>
+            <td>{{ h.horaEntrada | date:'shortTime' }}</td>
+            <td>{{ h.horaSalida | date:'shortTime' }}</td>
+            <td class="monto-pagado">${{ h.totalPagado | number:'1.0-0' }}</td>
+          </tr>
+        </tbody>
+      </table>
+      <ng-template #sinHistorial>
+        <p class="vacio">Aún no se han liquidado salidas hoy.</p>
+      </ng-template>
+    </section>
+
+    <!-- Columna Derecha: Vista Previa Tirilla + Asistente IA -->
+    <section class="panel chat-panel">
+      <h2>Vista Previa Tirilla Térmica</h2>
+      <div class="preview-ticket-box">
+        @if (ticketParaImprimir()) {
+          <app-ticket-print [data]="ticketParaImprimir()" />
+        } @else {
+          <p class="vacio">Registra una entrada o liquida una salida para generar la tirilla con código de barras.</p>
+        }
+      </div>
+
+      <h2 style="margin-top: 1.5rem;">Asistente Virtual IA</h2>
+      <div class="chat-box">
+        <div *ngFor="let m of mensajesChat()" [ngClass]="m.emisor === 'usuario' ? 'msg-user' : 'msg-bot'">
+          <strong>{{ m.emisor === 'usuario' ? 'Tú' : 'ParkFlow AI' }}:</strong>
+          <p>{{ m.texto }}</p>
+        </div>
+        <div class="msg-bot" *ngIf="cargandoChat()"><em>Consultando base de datos...</em></div>
+      </div>
+      <form (ngSubmit)="enviarChat()" class="chat-input">
+        <input type="text" [(ngModel)]="mensajeUsuario" name="chat" placeholder="Ej. ¿Cuánto vale la hora de moto?" />
+        <button type="submit" [disabled]="cargandoChat()">Enviar</button>
+      </form>
+    </section>
+  </div>
+</div>
+
+<!-- Contenedor exclusivo para impresión térmica -->
+<div class="solo-impresion">
+  <app-ticket-print [data]="ticketParaImprimir()" />
+</div>

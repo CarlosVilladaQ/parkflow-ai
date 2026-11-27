@@ -1,1 +1,103 @@
 /* You can add global styles to this file, and also import other style files */
+
+/* =========================================
+   Print Media Global – Ocultar UI web
+   Solo imprimir el componente ticket-print
+   ========================================= */
+@media print {
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  body {
+    background: #ffffff !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  /* Ocultar todo el contenido excepto la tirilla térmica */
+  :not(app-ticket-print):not(.ticket-print-container):not(.ticket-print-container *) {
+    display: none !important;
+    visibility: hidden !important;
+  }
+
+  /* Asegurar que el contenedor del ticket sea visible y centrado */
+  app-ticket-print {
+    display: block !important;
+    visibility: visible !important;
+    position: static !important;
+  }
+
+  .ticket-print-container {
+    display: block !important;
+    visibility: visible !important;
+    position: static !important;
+    width: 72mm !important;
+    margin: 0 auto !important;
+    border: 1px solid #000000 !important;
+    box-shadow: none !important;
+  }
+
+  /* Forzar que el contenido del ticket se vea */
+  .ticket-print-container * {
+    visibility: visible !important;
+  }
+
+  /* Configuración de página para impresora térmica */
+  @page {
+    size: auto;
+    margin: 0mm !important;
+  }
+
+  body {
+    margin: 0 !important;
+  }
+
+  .solo-impresion {
+    display: none;
+  }
+  
+  .solo-impresion {
+    display: none;
+  }
+  
+  @media print {
+    /* Ocultar únicamente la barra superior, modales y el contenedor de interfaz */
+    app-navbar,
+    app-turno-modals,
+    .no-print {
+      display: none !important;
+    }
+  
+    html,
+    body {
+      margin: 0 !important;
+      padding: 0 !important;
+      background: #ffffff !important;
+      width: 80mm !important;
+    }
+  
+    .solo-impresion {
+      display: block !important;
+      width: 72mm !important;
+      margin: 0 auto !important;
+      padding: 0 !important;
+      background: #ffffff !important;
+      color: #000000 !important;
+    }
+  
+    .tirilla-termica {
+      border: none !important;
+      width: 72mm !important;
+      max-width: 72mm !important;
+      margin: 0 !important;
+      padding: 2mm !important;
+    }
+  
+    @page {
+      size: 80mm auto;
+      margin: 0mm;
+    }
+  }
+}

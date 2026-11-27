@@ -18,12 +18,15 @@ export interface Ticket {
   horaSalida: string | null;
   totalPagado: number | null;
   estado: string;
+  codigoTicket?: string | null;
+  turnoId?: number | null;
+  usuarioCobroId?: number | null;
 }
 
 @Injectable({ providedIn: 'root' })
 export class ParkflowService {
   private http = inject(HttpClient);
-  private backendUrl = 'http://localhost:8080/api/parqueadero';
+  private backendUrl = '/api/parqueadero';
   private agentUrl = 'http://localhost:8000/api/chat';
 
   obtenerDisponibilidad(tipo: string): Observable<Disponibilidad> {

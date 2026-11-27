@@ -1,5 +1,7 @@
 package com.parkflow.backend;
 
+import com.parkflow.backend.repository.TurnoCajaRepository;
+import com.parkflow.backend.repository.UsuarioRepository;
 import com.parkflow.backend.dto.EntradaRequest;
 import com.parkflow.backend.model.ConfiguracionParqueadero;
 import com.parkflow.backend.model.Tarifa;
@@ -23,11 +25,14 @@ import static org.mockito.Mockito.when;
 
 class ParqueaderoServiceTest {
 
+    
     private ConfiguracionRepository configRepo;
     private TarifaRepository tarifaRepo;
     private TicketRepository ticketRepo;
     private ReservaRepository reservaRepo;
     private ParqueaderoService service;
+    private TurnoCajaRepository turnoCajaRepo;
+    private UsuarioRepository usuarioRepo;
 
     @BeforeEach
     void setUp() {
@@ -35,7 +40,9 @@ class ParqueaderoServiceTest {
         tarifaRepo = Mockito.mock(TarifaRepository.class);
         ticketRepo = Mockito.mock(TicketRepository.class);
         reservaRepo = Mockito.mock(ReservaRepository.class);
-        service = new ParqueaderoService(configRepo, tarifaRepo, ticketRepo, reservaRepo);
+        turnoCajaRepo = Mockito.mock(TurnoCajaRepository.class);
+        usuarioRepo = Mockito.mock(UsuarioRepository.class);
+        service = new ParqueaderoService(configRepo, tarifaRepo, ticketRepo, reservaRepo, turnoCajaRepo, usuarioRepo);
     }
 
     @Test

@@ -6,13 +6,20 @@ import com.parkflow.backend.dto.ReservaRequest;
 import com.parkflow.backend.dto.TarifaResponse;
 import com.parkflow.backend.dto.TicketResponse;
 import com.parkflow.backend.model.ConfiguracionParqueadero;
+import com.parkflow.backend.model.EstadoTurno;
 import com.parkflow.backend.model.Reserva;
 import com.parkflow.backend.model.Tarifa;
 import com.parkflow.backend.model.Ticket;
+import com.parkflow.backend.model.TurnoCaja;
+import com.parkflow.backend.model.Usuario;
 import com.parkflow.backend.repository.ConfiguracionRepository;
 import com.parkflow.backend.repository.ReservaRepository;
 import com.parkflow.backend.repository.TarifaRepository;
 import com.parkflow.backend.repository.TicketRepository;
+import com.parkflow.backend.repository.TurnoCajaRepository;
+import com.parkflow.backend.repository.UsuarioRepository;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -31,15 +38,21 @@ public class ParqueaderoService {
     private final TarifaRepository tarifaRepo;
     private final TicketRepository ticketRepo;
     private final ReservaRepository reservaRepo;
+    private final TurnoCajaRepository turnoCajaRepo;
+    private final UsuarioRepository usuarioRepo;
 
     public ParqueaderoService(ConfiguracionRepository configuracionRepo,
                               TarifaRepository tarifaRepo,
                               TicketRepository ticketRepo,
-                              ReservaRepository reservaRepo) {
+                              ReservaRepository reservaRepo,
+                              TurnoCajaRepository turnoCajaRepo,
+                              UsuarioRepository usuarioRepo) {
         this.configuracionRepo = configuracionRepo;
         this.tarifaRepo = tarifaRepo;
         this.ticketRepo = ticketRepo;
         this.reservaRepo = reservaRepo;
+        this.turnoCajaRepo = turnoCajaRepo;
+        this.usuarioRepo = usuarioRepo;
     }
 
     public DisponibilidadResponse consultarDisponibilidad(String tipoVehiculo) {
@@ -95,14 +108,37 @@ public class ParqueaderoService {
         ticket.setHoraEntrada(OffsetDateTime.now(ZONA_COLOMBIA));
         ticket.setEstado("ACTIVO");
 
-        return mapearTicket(ticketRepo.save(ticket));
+        Ticket guardado = ticketRepo.save(ticket);
+        Long id = guardado.getId() != null ? guardado.getId() : 0L;
+        guardado.setCodigoTicket("PF-" + String.format("%06d", id));
+        guardado = ticketRepo.save(guardado);
+
+        return TicketResponse.from(guardado);
     }
 
     @Transactional
-    public TicketResponse registrarSalida(String placa) {
-        String placaNormalizada = placa.trim().toUpperCase();
-        Ticket ticket = ticketRepo.findByPlacaAndEstado(placaNormalizada, "ACTIVO")
-                .orElseThrow(() -> new IllegalArgumentException("No se encontró un ticket activo para la placa " + placaNormalizada));
+    public TicketResponse registrarSalida(String identificador) {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        String username = (auth != null) ? auth.getName() : null;
+        return registrarSalida(identificador, username);
+    }
+
+    @Transactional
+    public TicketResponse registrarSalida(String identificador, String username) {
+        if (username == null || username.isBlank() || "anonymousUser".equalsIgnoreCase(username)) {
+            throw new IllegalStateException("Debe iniciar sesión y abrir un turno de caja para registrar salidas.");
+        }
+
+        Usuario usuario = usuarioRepo.findByUsername(username.trim().toLowerCase())
+                .orElseThrow(() -> new IllegalStateException("Usuario autenticado no encontrado: " + username));
+
+        TurnoCaja turno = turnoCajaRepo.findByUsuarioIdAndEstado(usuario.getId(), EstadoTurno.ABIERTO)
+                .orElseThrow(() -> new IllegalStateException("El usuario no tiene un turno de caja abierto. Debe abrir turno primero."));
+
+        String idNormalizado = identificador.trim().toUpperCase();
+        Ticket ticket = ticketRepo.findByPlacaAndEstado(idNormalizado, "ACTIVO")
+                .or(() -> ticketRepo.findByCodigoTicketAndEstado(idNormalizado, "ACTIVO"))
+                .orElseThrow(() -> new IllegalArgumentException("No se encontró un ticket activo para la placa o código " + identificador));
 
         Tarifa tarifa = tarifaRepo.findByTipoVehiculoAndActivoTrue(ticket.getTipoVehiculo())
                 .orElseThrow(() -> new IllegalStateException("No hay tarifa activa configurada para " + ticket.getTipoVehiculo()));
@@ -113,8 +149,14 @@ public class ParqueaderoService {
         ticket.setHoraSalida(ahora);
         ticket.setTotalPagado(total);
         ticket.setEstado("PAGADO");
+        ticket.setTurno(turno);
+        ticket.setUsuarioCobro(usuario);
 
-        return mapearTicket(ticketRepo.save(ticket));
+        BigDecimal recaudadoActual = turno.getTotalRecaudadoSistema() != null ? turno.getTotalRecaudadoSistema() : BigDecimal.ZERO;
+        turno.setTotalRecaudadoSistema(recaudadoActual.add(total));
+        turnoCajaRepo.save(turno);
+
+        return TicketResponse.from(ticketRepo.save(ticket));
     }
 
     public BigDecimal calcularMonto(OffsetDateTime entrada, OffsetDateTime salida, Tarifa tarifa) {
@@ -145,27 +187,15 @@ public class ParqueaderoService {
     public List<TicketResponse> listarActivos() {
         return ticketRepo.findByEstadoOrderByHoraEntradaDesc("ACTIVO")
                 .stream()
-                .map(this::mapearTicket)
+                .map(TicketResponse::from)
                 .toList();
     }
 
     public List<TicketResponse> listarHistorialSalidas() {
         return ticketRepo.findByEstadoOrderByHoraSalidaDesc("PAGADO")
                 .stream()
-                .map(this::mapearTicket)
+                .map(TicketResponse::from)
                 .toList();
-    }
-
-    private TicketResponse mapearTicket(Ticket t) {
-        return new TicketResponse(
-                t.getId(),
-                t.getPlaca(),
-                t.getTipoVehiculo(),
-                t.getHoraEntrada(),
-                t.getHoraSalida(),
-                t.getTotalPagado(),
-                t.getEstado()
-        );
     }
 
     public TarifaResponse consultarTarifa(String tipoVehiculo) {

@@ -30,6 +30,17 @@ public class Ticket {
     @Column(name = "estado", nullable = false, length = 20)
     private String estado = "ACTIVO";
 
+    @Column(name = "codigo_ticket", unique = true, length = 40)
+    private String codigoTicket;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "turno_id")
+    private TurnoCaja turno;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "usuario_cobro_id")
+    private Usuario usuarioCobro;
+
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
 
@@ -50,4 +61,13 @@ public class Ticket {
 
     public String getEstado() { return estado; }
     public void setEstado(String estado) { this.estado = estado; }
+
+    public String getCodigoTicket() { return codigoTicket; }
+    public void setCodigoTicket(String codigoTicket) { this.codigoTicket = codigoTicket; }
+
+    public TurnoCaja getTurno() { return turno; }
+    public void setTurno(TurnoCaja turno) { this.turno = turno; }
+
+    public Usuario getUsuarioCobro() { return usuarioCobro; }
+    public void setUsuarioCobro(Usuario usuarioCobro) { this.usuarioCobro = usuarioCobro; }
 }

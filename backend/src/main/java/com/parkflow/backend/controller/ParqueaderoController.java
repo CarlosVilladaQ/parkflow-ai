@@ -7,6 +7,7 @@ import com.parkflow.backend.service.ParqueaderoService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -32,9 +33,10 @@ public class ParqueaderoController {
         return ResponseEntity.status(HttpStatus.CREATED).body(parqueaderoService.registrarEntrada(request));
     }
 
-    @PostMapping("/salidas/{placa}")
-    public ResponseEntity<TicketResponse> registrarSalida(@PathVariable String placa) {
-        return ResponseEntity.ok(parqueaderoService.registrarSalida(placa));
+    @PostMapping("/salidas/{identificador}")
+    public ResponseEntity<TicketResponse> registrarSalida(@PathVariable String identificador, Authentication authentication) {
+        String username = authentication != null ? authentication.getName() : null;
+        return ResponseEntity.ok(parqueaderoService.registrarSalida(identificador, username));
     }
 
     @GetMapping("/activos")
